@@ -63,6 +63,9 @@
 .anim.loaded [data-hero="5"]{transition-delay:1.25s}
 .anim.loaded [data-hero="6"]{transition-delay:1.4s}
 @media(prefers-reduced-motion:reduce){.hero__shutters{display:none}.anim .hero__media img,.anim [data-hero]{transform:none!important;clip-path:none!important;transition:none!important}}
+
+/* Eliminar cualquier resto del antiguo loader superior */
+.page-loader,.page-loader__top,.page-loader__bottom,.page-loader__center{display:none!important}
 </style>
 <script>document.documentElement.classList.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('anim')</script>
 <script type="application/ld+json">
@@ -389,6 +392,6 @@
   <button class="lb__nav lb__next" type="button" aria-label="Siguiente" data-lb-next>→</button>
 </div>
 
-<script src="js/main.js?v=1796315234" defer></script>
+<script src="js/main.js?v=1796315235" defer></script>
 </body>
 </html>
