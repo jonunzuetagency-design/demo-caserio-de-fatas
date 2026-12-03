@@ -1,30 +1,25 @@
-/* El Caserío de Fatás — interacciones (demo Upscall) */
+/* El Caserío de Fatás — interacciones (demo Upscall, v2). Sin dependencias. */
 (() => {
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
-  const desktop = () => innerWidth >= 900;
+  const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const WA_NUM = '34684091196'; // [PENDIENTE] confirmar WhatsApp de reservas
   const wa = txt => `https://wa.me/${WA_NUM}?text=${encodeURIComponent(txt)}`;
 
-  /* ---------- hero: entrada ---------- */
+  /* ---------- hero: entrada suave ---------- */
   const hero = $('.hero');
-  requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('is-ready')));
+  const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('is-ready')));
+  ready(); // el texto entra ya; la foto se enfoca sola por CSS en cuanto pinta
 
-  /* ---------- reveals con IntersectionObserver (no dependen de GSAP) ---------- */
-  // Se observa un "testigo" sin recortar (el padre), porque un elemento con clip-path al 100%
-  // no cuenta como visible para IntersectionObserver en Chrome.
+  /* ---------- apariciones (se observa el padre: un elemento recortado al 100 % no cuenta como visible) ---------- */
   const groups = new Map();
-  const io = new IntersectionObserver(entries => {
-    entries.forEach(en => {
-      if (!en.isIntersecting) return;
-      (groups.get(en.target) || []).forEach(el => el.classList.add('is-in'));
-      io.unobserve(en.target);
-    });
-  }, { rootMargin: '0px 0px -6% 0px', threshold: 0 });
+  const io = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    (groups.get(en.target) || []).forEach(el => el.classList.add('is-in'));
+    io.unobserve(en.target);
+  }), { rootMargin: '0px 0px -6% 0px', threshold: 0 });
   const watch = (el, by) => { if (!groups.has(by)) { groups.set(by, []); io.observe(by); } groups.get(by).push(el); };
-  // escalonado: hermanos con data-reveal reciben retardo creciente
   $$('[data-reveal]').forEach(el => {
     const sibs = [...el.parentElement.children].filter(c => c.hasAttribute('data-reveal'));
     const i = sibs.indexOf(el);
@@ -33,14 +28,14 @@
   });
   $$('[data-clip]').forEach(el => watch(el, el.parentElement));
 
-  /* ---------- nav: sólida al bajar, se esconde al bajar rápido ---------- */
+  /* ---------- nav ---------- */
   const nav = $('[data-nav]');
-  let lastY = 0;
+  let lastY = scrollY;
   const onScroll = () => {
     const y = scrollY;
-    nav.classList.toggle('is-solid', y > innerHeight * 0.6);
-    nav.classList.toggle('is-hidden', y > lastY + 4 && y > innerHeight && !document.body.classList.contains('menu-open'));
-    if (y < lastY - 4) nav.classList.remove('is-hidden');
+    nav.classList.toggle('is-solid', y > innerHeight * 0.75);
+    if (y > lastY + 6 && y > innerHeight && !document.body.classList.contains('menu-open')) nav.classList.add('is-hidden');
+    else if (y < lastY - 6) nav.classList.remove('is-hidden');
     lastY = y;
   };
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
@@ -58,52 +53,104 @@
   $$('a', menu).forEach(a => a.addEventListener('click', () => setMenu(false)));
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false); });
 
-  /* ---------- frase que se "escribe" con el scroll ---------- */
-  const st = $('[data-words]');
-  if (st) {
-    st.innerHTML = st.textContent.trim().split(/\s+/).map(w => `<span class="w">${w}</span>`).join(' ');
-    const words = $$('.w', st);
-    const paint = () => {
-      const r = st.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, (innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.35)));
-      const n = Math.round(p * words.length);
-      words.forEach((w, i) => w.classList.toggle('on', i < n));
+  /* ---------- habitaciones: mini carrusel automático (fundido) ---------- */
+  $$('[data-slides]').forEach((box, k) => {
+    const slides = $$('.slide', box), dots = $$('.room__dots i', box);
+    if (slides.length < 2 || reduce) return;
+    let i = 0, timer = null, visible = false;
+    const go = n => { slides[i].classList.remove('is-on'); dots[i] && dots[i].classList.remove('is-on'); i = n % slides.length; slides[i].classList.add('is-on'); dots[i] && dots[i].classList.add('is-on'); };
+    const start = () => { if (!timer && visible) timer = setInterval(() => go(i + 1), 3400); };
+    const stop = () => { clearInterval(timer); timer = null; };
+    new IntersectionObserver(([en]) => { visible = en.isIntersecting; visible ? setTimeout(start, k * 700) : stop(); }, { threshold: .3 }).observe(box);
+    if (canHover) { box.addEventListener('mouseenter', stop); box.addEventListener('mouseleave', start); }
+  });
+
+  /* ---------- cintas en bucle (galería y reseñas): se mueven solas, pausa al pasar el ratón, arrastrables ---------- */
+  let suppressClick = false;
+  $$('[data-loop]').forEach(loop => {
+    const track = $('[data-loop-track]', loop);
+    const speed = parseFloat(loop.dataset.speed || '0.4'); // px por fotograma a 60 fps; negativo = hacia la derecha
+    [...track.children].forEach(n => {
+      const c = n.cloneNode(true); c.setAttribute('aria-hidden', 'true'); c.tabIndex = -1;
+      $$('a,button', c).forEach(x => x.tabIndex = -1);
+      track.appendChild(c);
+    });
+    let W = 0, x = 0, paused = false, onScreen = false, dragging = false, startX = 0, startPos = 0, moved = 0, resumeT = null, last = 0;
+    const measure = () => { W = track.scrollWidth / 2; if (speed < 0 && x === 0) x = -W / 2; };
+    const wrap = () => { if (W) { while (x <= -W) x += W; while (x > 0) x -= W; } };
+    const paint = () => { track.style.transform = `translate3d(${x}px,0,0)`; };
+    measure(); addEventListener('resize', measure); addEventListener('load', measure);
+    const tick = t => {
+      const dt = last ? Math.min(3, (t - last) / 16.67) : 1; last = t;
+      if (!paused && !dragging && onScreen && !reduce) { x -= speed * dt; wrap(); paint(); }
+      requestAnimationFrame(tick);
     };
-    if (reduce) words.forEach(w => w.classList.add('on'));
-    else { addEventListener('scroll', paint, { passive: true }); paint(); }
-  }
+    requestAnimationFrame(tick);
+    new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; }).observe(loop);
+    if (canHover) { loop.addEventListener('mouseenter', () => paused = true); loop.addEventListener('mouseleave', () => paused = false); }
+    loop.addEventListener('pointerdown', e => {
+      dragging = true; moved = 0; startX = e.clientX; startPos = x; clearTimeout(resumeT); loop.__pid = e.pointerId;
+    });
+    loop.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - startX; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 6 && !loop.classList.contains('is-drag')) { loop.classList.add('is-drag'); try { loop.setPointerCapture(loop.__pid); } catch (_) {} }
+      x = startPos + dx; wrap(); paint();
+    });
+    const end = () => {
+      if (!dragging) return;
+      dragging = false; loop.classList.remove('is-drag');
+      if (moved > 6) { suppressClick = true; setTimeout(() => suppressClick = false, 60); }
+      if (!canHover) { paused = true; resumeT = setTimeout(() => paused = false, 1800); }
+    };
+    loop.addEventListener('pointerup', end); loop.addEventListener('pointercancel', end); loop.addEventListener('lostpointercapture', end);
+    loop.addEventListener('dragstart', e => e.preventDefault());
+  });
+
+  /* ---------- visor a pantalla completa (flechas, teclado y swipe) ---------- */
+  const lb = $('[data-lb]'), lbImg = $('[data-lb-img]'), lbCap = $('[data-lb-cap]');
+  const origs = $$('[data-lb-item]').filter(b => b.getAttribute('aria-hidden') !== 'true' && !b.closest('[aria-hidden="true"]'));
+  const items = origs.sort((a, b) => a.dataset.lbItem - b.dataset.lbItem);
+  let cur = 0, lastFocus = null;
+  const show = i => { cur = (i + items.length) % items.length; const it = items[cur]; lbImg.src = it.dataset.full; lbImg.alt = it.dataset.cap; lbCap.textContent = `${cur + 1} / ${items.length} · ${it.dataset.cap}`; };
+  const open = i => { lastFocus = document.activeElement; show(i); lb.hidden = false; document.documentElement.style.overflow = 'hidden'; $('[data-lb-close]').focus(); };
+  const close = () => { lb.hidden = true; document.documentElement.style.overflow = ''; lastFocus && lastFocus.focus && lastFocus.focus(); };
+  $$('[data-lb-item]').forEach(b => b.addEventListener('click', () => { if (!suppressClick) open(+b.dataset.lbItem); }));
+  $('[data-lb-close]').addEventListener('click', close);
+  $('[data-lb-prev]').addEventListener('click', () => show(cur - 1));
+  $('[data-lb-next]').addEventListener('click', () => show(cur + 1));
+  lb.addEventListener('click', e => { if (e.target === lb) close(); });
+  addEventListener('keydown', e => {
+    if (lb.hidden) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowRight') show(cur + 1);
+    if (e.key === 'ArrowLeft') show(cur - 1);
+  });
+  let tx = 0;
+  lb.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 45) show(cur + (dx < 0 ? 1 : -1)); });
 
   /* ---------- temporadas ---------- */
-  const sea = $('.seasons');
-  const btns = $$('[data-season-btn]');
+  // Chrome no siempre dispara la carga diferida dentro de un carril con scroll horizontal: se fuerza al acercarse.
+  new IntersectionObserver((ens, ob) => { if (ens[0].isIntersecting) { $$('.act img').forEach(i => i.loading = 'eager'); ob.disconnect(); } }, { rootMargin: '600px 0px' }).observe($('.seasons'));
+  const sea = $('.seasons'), btns = $$('[data-season-btn]');
   const setSeason = s => {
     sea.dataset.season = s;
     btns.forEach(b => { const on = b.dataset.seasonBtn === s; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
-    $$('[data-season-img]').forEach(im => im.classList.toggle('is-on', im.dataset.seasonImg === s));
     $$('[data-season-panel]').forEach(p => { const on = p.dataset.seasonPanel === s; p.hidden = !on; p.classList.toggle('is-on', on); });
   };
   btns.forEach(b => {
     b.addEventListener('click', () => setSeason(b.dataset.seasonBtn));
-    b.addEventListener('keydown', e => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const o = btns.find(x => x !== b); o.focus(); setSeason(o.dataset.seasonBtn);
-    });
+    b.addEventListener('keydown', e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const o = btns.find(x => x !== b); o.focus(); setSeason(o.dataset.seasonBtn); });
   });
-  // en verano (mayo-octubre) se abre por defecto la pestaña de verano
   const m = new Date().getMonth();
   if (m >= 4 && m <= 9) setSeason('verano');
 
-  /* ---------- WhatsApp: mensajes por tipo de habitación ---------- */
-  $$('[data-wa-type]').forEach(a => {
-    a.href = wa(`Hola, os escribo desde vuestra web. Me interesa la opción "${a.dataset.waType}" en El Caserío de Fatás. ¿Tenéis disponibilidad? Mis fechas serían: `);
-  });
-
-  /* ---------- formulario de reserva → WhatsApp ---------- */
+  /* ---------- formulario → WhatsApp ---------- */
   const f = $('[data-bform]');
   if (f) {
     const iso = d => d.toISOString().slice(0, 10);
-    const today = new Date(); const tmr = new Date(Date.now() + 864e5);
-    f.in.min = iso(today); f.out.min = iso(tmr);
+    f.in.min = iso(new Date()); f.out.min = iso(new Date(Date.now() + 864e5));
     f.in.addEventListener('change', () => {
       if (!f.in.value) return;
       const d = new Date(f.in.value); d.setDate(d.getDate() + 1);
@@ -117,8 +164,7 @@
       if (!f.in.value || !f.out.value) { err.textContent = 'Elige las fechas de llegada y salida.'; return; }
       if (f.out.value <= f.in.value) { err.textContent = 'La salida tiene que ser después de la llegada.'; return; }
       err.textContent = '';
-      const n = Math.round((new Date(f.out.value) - new Date(f.in.value)) / 864e5);
-      const ni = +f.ni.value;
+      const n = Math.round((new Date(f.out.value) - new Date(f.in.value)) / 864e5), ni = +f.ni.value;
       const txt = `Hola, os escribo desde vuestra web. Me gustaría reservar en El Caserío de Fatás:\n\n` +
         `• Llegada: ${fmt(f.in.value)}\n• Salida: ${fmt(f.out.value)} (${n} noche${n > 1 ? 's' : ''})\n` +
         `• Personas: ${f.ad.value} adulto${f.ad.value > 1 ? 's' : ''}${ni ? ` y ${ni} niño${ni > 1 ? 's' : ''}` : ''}\n` +
@@ -126,108 +172,4 @@
       window.open(wa(txt), '_blank', 'noopener');
     });
   }
-
-  /* ---------- lightbox ---------- */
-  const lb = $('[data-lb]'), lbImg = $('[data-lb-img]'), lbCap = $('[data-lb-cap]');
-  const items = $$('[data-lb-item]');
-  let cur = 0, lastFocus = null;
-  const show = i => {
-    cur = (i + items.length) % items.length;
-    const it = items[cur];
-    lbImg.src = it.dataset.full; lbImg.alt = it.dataset.cap; lbCap.textContent = `${cur + 1} / ${items.length} · ${it.dataset.cap}`;
-  };
-  const open = i => { lastFocus = document.activeElement; show(i); lb.hidden = false; document.documentElement.style.overflow = 'hidden'; lenis && lenis.stop(); $('[data-lb-close]').focus(); };
-  const close = () => { lb.hidden = true; document.documentElement.style.overflow = ''; lenis && lenis.start(); lastFocus && lastFocus.focus(); };
-  items.forEach((it, i) => $('button', it).addEventListener('click', () => { if (!dragMoved) open(i); }));
-  $('[data-lb-close]').addEventListener('click', close);
-  $('[data-lb-prev]').addEventListener('click', () => show(cur - 1));
-  $('[data-lb-next]').addEventListener('click', () => show(cur + 1));
-  lb.addEventListener('click', e => { if (e.target === lb) close(); });
-  addEventListener('keydown', e => {
-    if (lb.hidden) return;
-    if (e.key === 'Escape') close();
-    if (e.key === 'ArrowRight') show(cur + 1);
-    if (e.key === 'ArrowLeft') show(cur - 1);
-  });
-  let tx = 0;
-  lb.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
-  lb.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1)); });
-
-  /* ---------- rail en móvil: barra de progreso nativa ---------- */
-  const rail = $('[data-rail]'), prog = $('[data-rail-progress]');
-  let dragMoved = false;
-  const railProg = () => { const max = rail.scrollWidth - rail.clientWidth; prog.style.transform = `scaleX(${Math.max(.08, max ? rail.scrollLeft / max : 0)})`; };
-  rail.addEventListener('scroll', railProg, { passive: true });
-
-  /* ---------- contador de la nota ---------- */
-  const cnt = $('[data-count]');
-  if (cnt && !reduce) {
-    const ioC = new IntersectionObserver(([en]) => {
-      if (!en.isIntersecting) return; ioC.disconnect();
-      const to = parseFloat(cnt.dataset.count), t0 = performance.now();
-      const step = t => { const p = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - p, 4); cnt.textContent = (to * e).toFixed(1).replace('.', ','); if (p < 1) requestAnimationFrame(step); };
-      requestAnimationFrame(step);
-    }, { threshold: .6 });
-    ioC.observe(cnt);
-  }
-
-  /* ---------- GSAP (si carga): scroll cinemático ---------- */
-  let lenis = null;
-  const boot = () => {
-    if (reduce || !window.gsap || !window.ScrollTrigger) { document.documentElement.classList.add('no-pin'); return; }
-    gsap.registerPlugin(ScrollTrigger);
-
-    // Lenis solo en escritorio con ratón (en iOS/Android, scroll nativo)
-    if (!touch && window.Lenis) {
-      lenis = new Lenis({ duration: 1.1, easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
-      lenis.on('scroll', ScrollTrigger.update);
-      gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-      $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
-        const id = a.getAttribute('href'); if (id.length < 2) return;
-        const t = $(id); if (!t) return; e.preventDefault(); lenis.scrollTo(t, { offset: id === '#inicio' ? 0 : -20 });
-      }));
-    }
-
-    // hero: la foto se aleja y el texto sube al hacer scroll
-    gsap.to('.hero__img', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
-    gsap.to('.hero__inner', { yPercent: -18, opacity: 0, ease: 'none', scrollTrigger: { trigger: hero, start: '35% top', end: 'bottom top', scrub: true } });
-
-    // momento Oroel: la ventana se abre a pantalla completa
-    const oroelFrame = $('[data-oroel-frame]');
-    gsap.timeline({ scrollTrigger: { trigger: '.oroel', start: 'top top', end: () => `+=${innerHeight * (desktop() ? 1.1 : .8)}`, scrub: .6, pin: '[data-oroel]', anticipatePin: 1 } })
-      .fromTo(oroelFrame, { clipPath: 'inset(14% 9% 14% 9% round 22px)' }, { clipPath: 'inset(0% 0% 0% 0% round 0px)', ease: 'none' }, 0)
-      .fromTo('.oroel__img', { scale: 1.2 }, { scale: 1, ease: 'none' }, 0)
-      .fromTo('.oroel__copy', { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, ease: 'none' }, .15);
-
-    // parallax suave en fotos marcadas (solo escritorio)
-    if (desktop()) {
-      $$('[data-par]').forEach(img => {
-        gsap.fromTo(img, { yPercent: -parseFloat(img.dataset.par) }, { yPercent: parseFloat(img.dataset.par), ease: 'none', scrollTrigger: { trigger: img.closest('figure'), start: 'top bottom', end: 'bottom top', scrub: true } });
-      });
-    }
-
-    // galería: en escritorio el scroll vertical la desplaza en horizontal
-    const track = $('[data-rail-track]');
-    ScrollTrigger.matchMedia({
-      '(min-width: 900px)': () => {
-        const sec = $('#galeria'); sec.classList.add('is-pinned');
-        const dist = () => track.scrollWidth - innerWidth;
-        const tw = gsap.to(track, {
-          x: () => -dist(), ease: 'none',
-          scrollTrigger: { trigger: sec, start: 'top top', end: () => `+=${dist()}`, scrub: .8, pin: true, invalidateOnRefresh: true, anticipatePin: 1,
-            onUpdate: s => { prog.style.transform = `scaleX(${Math.max(.08, s.progress)})`; } }
-        });
-        return () => { sec.classList.remove('is-pinned'); tw.scrollTrigger && tw.scrollTrigger.kill(); tw.kill(); gsap.set(track, { x: 0 }); };
-      }
-    });
-
-    // reseñas: deriva vertical ligera de la columna par (escritorio)
-    if (desktop()) gsap.fromTo('.q:nth-child(even)', { y: 60 }, { y: -40, ease: 'none', scrollTrigger: { trigger: '.quotes', start: 'top bottom', end: 'bottom top', scrub: true } });
-
-    // cierre: la foto se acerca
-    gsap.fromTo('.final__img', { scale: 1.15 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.final', start: 'top bottom', end: 'bottom bottom', scrub: true } });
-
-    addEventListener('load', () => ScrollTrigger.refresh());
-  };
-  if (document.readyState === 'complete') boot(); else addEventListener('load', boot, { once: true });
 })();
