@@ -65,34 +65,46 @@
   $$('a', menu).forEach(a => a.addEventListener('click', () => setMenu(false)));
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false); });
 
-  /* ---------- habitaciones: carrusel automático + flechas manuales ---------- */
+  /* ---------- habitaciones: carrusel automático + flechas + swipe ---------- */
   $('[data-slides]').forEach((box, k) => {
     const slides = $('.slide', box), dots = $('.room__dots i', box);
     if (slides.length < 2) return;
     let i = Math.max(0, slides.findIndex(s => s.classList.contains('is-on')));
     let timer = null, visible = false, hover = false, interactionPause = false;
     const go = n => {
-      slides[i].classList.remove('is-on'); dots[i] && dots[i].classList.remove('is-on');
+      slides[i].classList.remove('is-on'); if (dots[i]) dots[i].classList.remove('is-on');
       i = (n + slides.length) % slides.length;
-      slides[i].classList.add('is-on'); dots[i] && dots[i].classList.add('is-on');
+      slides[i].classList.add('is-on'); if (dots[i]) dots[i].classList.add('is-on');
     };
     const stop = () => { clearInterval(timer); timer = null; };
     const start = () => {
       if (timer || !visible || hover || interactionPause || reduce) return;
-      timer = setInterval(() => go(i + 1), 3000);
+      timer = setInterval(() => go(i + 1), 3400);
     };
     const restartSoon = () => {
-      stop();
-      interactionPause = true;
+      stop(); interactionPause = true;
       setTimeout(() => { interactionPause = false; start(); }, 4200);
     };
     const prev = $('.room__arrow--prev', box), next = $('.room__arrow--next', box);
     prev && prev.addEventListener('click', () => { go(i - 1); restartSoon(); });
     next && next.addEventListener('click', () => { go(i + 1); restartSoon(); });
+    let startX = 0, startY = 0;
+    box.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      startX = e.clientX; startY = e.clientY;
+    }, { passive: true });
+    box.addEventListener('pointerup', e => {
+      if (e.target.closest('button') || !startX) return;
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        go(i + (dx < 0 ? 1 : -1)); restartSoon();
+      }
+      startX = startY = 0;
+    }, { passive: true });
+    box.addEventListener('pointercancel', () => { startX = startY = 0; });
     new IntersectionObserver(([en]) => {
       visible = en.isIntersecting;
-      if (visible) setTimeout(start, k * 350);
-      else stop();
+      if (visible) setTimeout(start, k * 350); else stop();
     }, { threshold: .3 }).observe(box);
     if (canHover) {
       box.addEventListener('mouseenter', () => { hover = true; stop(); });
