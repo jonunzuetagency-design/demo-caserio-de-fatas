@@ -66,8 +66,8 @@
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false); });
 
   /* ---------- habitaciones: carrusel automático + flechas + swipe ---------- */
-  $('[data-slides]').forEach((box, k) => {
-    const slides = $('.slide', box), dots = $('.room__dots i', box);
+  $$('[data-slides]').forEach((box, k) => {
+    const slides = $$('.slide', box), dots = $$('.room__dots i', box);
     if (slides.length < 2) return;
     let i = Math.max(0, slides.findIndex(s => s.classList.contains('is-on')));
     let timer = null, visible = false, hover = false, interactionPause = false;
