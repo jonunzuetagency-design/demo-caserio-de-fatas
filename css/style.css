@@ -381,3 +381,25 @@ body.menu-open .nav::before{opacity:0}
 .room__arrow:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media(max-width:759px){.room__arrow{width:36px;height:36px;opacity:1;background:rgba(20,22,18,.5)}}
 
+
+
+/* Flechas de navegación: forzar visibilidad en escritorio y móvil */
+.rooms .room__media > button.room__arrow{
+  position:absolute!important;z-index:20!important;top:50%!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:44px!important;height:44px!important;min-width:44px!important;
+  margin:0!important;padding:0!important;border:1px solid rgba(255,255,255,.82)!important;
+  border-radius:50%!important;background:rgba(18,22,18,.78)!important;
+  color:#fff!important;font-family:Arial,sans-serif!important;font-size:30px!important;
+  font-weight:300!important;line-height:1!important;text-align:center!important;
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+  box-shadow:0 2px 12px rgba(0,0,0,.24)!important;
+  transform:translateY(-50%)!important;cursor:pointer!important;
+}
+.rooms .room__media > button.room__arrow--prev{left:12px!important;right:auto!important}
+.rooms .room__media > button.room__arrow--next{right:12px!important;left:auto!important}
+.rooms .room__media > button.room__arrow:hover{background:rgba(18,22,18,.96)!important}
+@media(max-width:759px){
+  .rooms .room__media > button.room__arrow{width:42px!important;height:42px!important;min-width:42px!important;font-size:29px!important}
+}
+
