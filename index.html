@@ -21,7 +21,7 @@
 
 
 @media(max-width:760px){
- .hero{height:92svh;min-height:620px;align-items:flex-end}
+ .hero{height:100svh;height:100dvh;min-height:100svh;min-height:100dvh;align-items:flex-end}
  .hero__img{object-position:50% 48%;animation:none!important;filter:none!important}
  .hero__shade{background:linear-gradient(180deg,rgba(8,10,7,.05) 5%,rgba(8,10,7,.16) 35%,rgba(8,10,7,.76) 72%,rgba(8,10,7,.9) 100%)}
  .hero__inner{padding:0 1.25rem calc(env(safe-area-inset-bottom) + 6.2rem)}
@@ -34,7 +34,13 @@
  .hero__ctas{margin-top:1.25rem;gap:0}
  .hero__ctas .btn--ghost{display:none}
  .hero__ctas .btn--wa{min-height:54px;padding-inline:1.25rem}
- .proof{display:none}
+ .proof{display:flex;gap:.35rem;margin-top:1rem;max-width:100%;align-items:center;flex-wrap:wrap}
+ .proof__main{gap:.35rem;padding:.38rem .62rem .38rem .45rem;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.16)}
+ .proof__main b{font-size:1.15rem}
+ .proof__main small{font-size:.68rem}
+ .g-ico{width:18px;height:18px}
+ .proof__chip{font-size:.68rem;padding:.36rem .58rem}
+ .proof__chip b{font-size:.95rem}
  .wa-float{animation:none}
 }
 @media(min-width:761px){.hero__sub-mobile{display:none}}
@@ -107,7 +113,7 @@
 
 <!-- ============ HERO ============ -->
 <section class="hero" id="inicio">
-  <div class="hero__media"><picture><source type="image/avif" media="(max-width: 760px) and (orientation: portrait)" srcset="img/piscina-jardin-480.avif 480w, img/piscina-jardin-800.avif 800w, img/piscina-jardin-1200.avif 1200w" sizes="100vw"><source type="image/webp" media="(max-width: 760px) and (orientation: portrait)" srcset="img/piscina-jardin-480.webp 480w, img/piscina-jardin-800.webp 800w, img/piscina-jardin-1200.webp 1200w" sizes="100vw"><source type="image/avif" srcset="img/portada-640.avif 640w, img/portada-960.avif 960w, img/portada-1280.avif 1280w, img/portada-1920.avif 1920w, img/portada-2400.avif 2400w" sizes="100vw"><source type="image/webp" srcset="img/portada-640.webp 640w, img/portada-960.webp 960w, img/portada-1280.webp 1280w, img/portada-1920.webp 1920w, img/portada-2400.webp 2400w" sizes="100vw"><img class="hero__img" src="img/portada-1280.webp" width="1600" height="1200" alt="Piscina del Caserío de Fatás en el jardín, con la montaña al fondo" fetchpriority="high" loading="eager" decoding="async"></picture></div>
+  <div class="hero__media"><picture><source media="(max-width: 760px) and (orientation: portrait)" srcset="img/piscina-jardin-1200.webp"><source type="image/avif" srcset="img/portada-640.avif 640w, img/portada-960.avif 960w, img/portada-1280.avif 1280w, img/portada-1920.avif 1920w, img/portada-2400.avif 2400w" sizes="100vw"><source type="image/webp" srcset="img/portada-640.webp 640w, img/portada-960.webp 960w, img/portada-1280.webp 1280w, img/portada-1920.webp 1920w, img/portada-2400.webp 2400w" sizes="100vw"><img class="hero__img" src="img/portada-1280.webp" width="1600" height="1200" alt="Piscina del Caserío de Fatás en el jardín, con la montaña al fondo" fetchpriority="high" loading="eager" decoding="async"></picture></div>
   <div class="hero__shade" aria-hidden="true"></div>
   <div class="hero__shutters" aria-hidden="true"><i></i><i></i></div>
   <div class="hero__inner">
@@ -383,6 +389,6 @@
   <button class="lb__nav lb__next" type="button" aria-label="Siguiente" data-lb-next>→</button>
 </div>
 
-<script src="js/main.js?v=1796315233" defer></script>
+<script src="js/main.js?v=1796315234" defer></script>
 </body>
 </html>
