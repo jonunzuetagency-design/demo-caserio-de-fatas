@@ -65,16 +65,39 @@
   $$('a', menu).forEach(a => a.addEventListener('click', () => setMenu(false)));
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false); });
 
-  /* ---------- habitaciones: mini carrusel automático (fundido) ---------- */
-  $$('[data-slides]').forEach((box, k) => {
-    const slides = $$('.slide', box), dots = $$('.room__dots i', box);
-    if (slides.length < 2 || reduce) return;
-    let i = 0, timer = null, visible = false;
-    const go = n => { slides[i].classList.remove('is-on'); dots[i] && dots[i].classList.remove('is-on'); i = n % slides.length; slides[i].classList.add('is-on'); dots[i] && dots[i].classList.add('is-on'); };
-    const start = () => { if (!timer && visible) timer = setInterval(() => go(i + 1), 3400); };
+  /* ---------- habitaciones: carrusel automático + flechas manuales ---------- */
+  $('[data-slides]').forEach((box, k) => {
+    const slides = $('.slide', box), dots = $('.room__dots i', box);
+    if (slides.length < 2) return;
+    let i = Math.max(0, slides.findIndex(s => s.classList.contains('is-on')));
+    let timer = null, visible = false, hover = false, interactionPause = false;
+    const go = n => {
+      slides[i].classList.remove('is-on'); dots[i] && dots[i].classList.remove('is-on');
+      i = (n + slides.length) % slides.length;
+      slides[i].classList.add('is-on'); dots[i] && dots[i].classList.add('is-on');
+    };
     const stop = () => { clearInterval(timer); timer = null; };
-    new IntersectionObserver(([en]) => { visible = en.isIntersecting; visible ? setTimeout(start, k * 700) : stop(); }, { threshold: .3 }).observe(box);
-    if (canHover) { box.addEventListener('mouseenter', stop); box.addEventListener('mouseleave', start); }
+    const start = () => {
+      if (timer || !visible || hover || interactionPause || reduce) return;
+      timer = setInterval(() => go(i + 1), 3000);
+    };
+    const restartSoon = () => {
+      stop();
+      interactionPause = true;
+      setTimeout(() => { interactionPause = false; start(); }, 4200);
+    };
+    const prev = $('.room__arrow--prev', box), next = $('.room__arrow--next', box);
+    prev && prev.addEventListener('click', () => { go(i - 1); restartSoon(); });
+    next && next.addEventListener('click', () => { go(i + 1); restartSoon(); });
+    new IntersectionObserver(([en]) => {
+      visible = en.isIntersecting;
+      if (visible) setTimeout(start, k * 350);
+      else stop();
+    }, { threshold: .3 }).observe(box);
+    if (canHover) {
+      box.addEventListener('mouseenter', () => { hover = true; stop(); });
+      box.addEventListener('mouseleave', () => { hover = false; start(); });
+    }
   });
 
   /* ---------- cintas en bucle (galería y reseñas): se mueven solas, pausa al pasar el ratón, arrastrables ---------- */
