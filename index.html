@@ -90,6 +90,9 @@
   .room__media{touch-action:pan-y}
   .room__arrow{width:34px;height:34px;opacity:1}
 }
+
+/* El panel de temporada inactivo debe permanecer oculto aunque .acts use display:grid */
+.acts[hidden]{display:none!important}
 </style>
 <script>document.documentElement.classList.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('anim')</script>
 <script type="application/ld+json">
@@ -416,6 +419,6 @@
   <button class="lb__nav lb__next" type="button" aria-label="Siguiente" data-lb-next>→</button>
 </div>
 
-<script src="js/main.js?v=1796315236" defer></script>
+<script src="js/main.js?v=1796315237" defer></script>
 </body>
 </html>
