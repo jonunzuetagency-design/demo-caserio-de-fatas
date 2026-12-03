@@ -7,24 +7,20 @@
   const WA_NUM = '34684091196'; // [PENDIENTE] confirmar WhatsApp de reservas
   const wa = txt => `https://wa.me/${WA_NUM}?text=${encodeURIComponent(txt)}`;
 
-  /* ---------- hero: entrada suave ---------- */
-  const hero = $('.hero');
-  const loader = $('.page-loader');
-  const ready = () => {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      document.body.classList.add('is-loaded');
-      hero.classList.add('is-ready');
-    }));
-  };
+  /* ---------- Intro portada: misma lógica que La Hacienda de María ---------- */
+  const root = document.documentElement;
   const heroImage = $('.hero__img');
   const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-  const imageReady = new Promise(resolve => {
+  const imgReady = new Promise(resolve => {
     if (!heroImage || heroImage.complete) resolve();
-    else { heroImage.addEventListener('load', resolve, { once: true }); heroImage.addEventListener('error', resolve, { once: true }); }
+    else {
+      heroImage.addEventListener('load', resolve, { once: true });
+      heroImage.addEventListener('error', resolve, { once: true });
+    }
   });
-  Promise.all([fontsReady, imageReady]).then(ready);
-  // Evita que una fuente o imagen lenta deje la pantalla de carga bloqueada.
-  setTimeout(ready, 2400);
+  const revealHero = () => requestAnimationFrame(() => root.classList.add('loaded'));
+  Promise.all([fontsReady, imgReady]).then(revealHero).catch(revealHero);
+  setTimeout(revealHero, 2200);
 
   /* ---------- apariciones (se observa el padre: un elemento recortado al 100 % no cuenta como visible) ---------- */
   const groups = new Map();
