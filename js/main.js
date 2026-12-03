@@ -9,8 +9,22 @@
 
   /* ---------- hero: entrada suave ---------- */
   const hero = $('.hero');
-  const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.add('is-ready')));
-  ready(); // el texto entra ya; la foto se enfoca sola por CSS en cuanto pinta
+  const loader = $('.page-loader');
+  const ready = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.body.classList.add('is-loaded');
+      hero.classList.add('is-ready');
+    }));
+  };
+  const heroImage = $('.hero__img');
+  const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  const imageReady = new Promise(resolve => {
+    if (!heroImage || heroImage.complete) resolve();
+    else { heroImage.addEventListener('load', resolve, { once: true }); heroImage.addEventListener('error', resolve, { once: true }); }
+  });
+  Promise.all([fontsReady, imageReady]).then(ready);
+  // Evita que una fuente o imagen lenta deje la pantalla de carga bloqueada.
+  setTimeout(ready, 2400);
 
   /* ---------- apariciones (se observa el padre: un elemento recortado al 100 % no cuenta como visible) ---------- */
   const groups = new Map();
