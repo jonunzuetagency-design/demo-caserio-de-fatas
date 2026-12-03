@@ -40,15 +40,17 @@
 
   /* ---------- nav ---------- */
   const nav = $('[data-nav]');
-  let lastY = scrollY;
-  const onScroll = () => {
-    const y = scrollY;
-    nav.classList.toggle('is-solid', y > innerHeight * 0.75);
-    if (y > lastY + 6 && y > innerHeight && !document.body.classList.contains('menu-open')) nav.classList.add('is-hidden');
+  let lastY = scrollY, scrollRaf = 0;
+  const updateNav = () => {
+    scrollRaf = 0;
+    const y = window.scrollY;
+    nav.classList.toggle('is-solid', y > window.innerHeight * 0.75);
+    if (y > lastY + 6 && y > window.innerHeight && !document.body.classList.contains('menu-open')) nav.classList.add('is-hidden');
     else if (y < lastY - 6) nav.classList.remove('is-hidden');
     lastY = y;
   };
-  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  const onScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(updateNav); };
+  addEventListener('scroll', onScroll, { passive: true }); updateNav();
 
   /* ---------- menú móvil ---------- */
   const burger = $('[data-burger]'), menu = $('[data-menu]');
