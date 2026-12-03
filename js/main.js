@@ -90,16 +90,34 @@
     const wrap = () => { if (W) { while (x <= -W) x += W; while (x > 0) x -= W; } };
     const paint = () => { track.style.transform = `translate3d(${x}px,0,0)`; };
     measure(); addEventListener('resize', measure); addEventListener('load', measure);
-    const tick = t => {
-      const dt = last ? Math.min(3, (t - last) / 16.67) : 1; last = t;
-      if (!paused && !dragging && onScreen && !reduce) { x -= speed * dt; wrap(); paint(); }
-      requestAnimationFrame(tick);
+    let raf = 0;
+    const stop = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0; last = 0; loop.classList.remove('is-running');
     };
-    requestAnimationFrame(tick);
-    new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; }).observe(loop);
-    if (canHover) { loop.addEventListener('mouseenter', () => paused = true); loop.addEventListener('mouseleave', () => paused = false); }
+    const tick = t => {
+      raf = 0;
+      if (document.hidden || !onScreen || paused || dragging || reduce) { stop(); return; }
+      const dt = last ? Math.min(2, (t - last) / 16.67) : 1;
+      last = t; x -= speed * dt; wrap(); paint();
+      raf = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      if (raf || document.hidden || !onScreen || paused || dragging || reduce) return;
+      loop.classList.add('is-running');
+      raf = requestAnimationFrame(tick);
+    };
+    new IntersectionObserver(([en]) => {
+      onScreen = en.isIntersecting;
+      onScreen ? start() : stop();
+    }, { rootMargin: '80px 0px' }).observe(loop);
+    document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+    if (canHover) {
+      loop.addEventListener('mouseenter', () => { paused = true; stop(); });
+      loop.addEventListener('mouseleave', () => { paused = false; start(); });
+    }
     loop.addEventListener('pointerdown', e => {
-      dragging = true; moved = 0; startX = e.clientX; startPos = x; clearTimeout(resumeT); loop.__pid = e.pointerId;
+      dragging = true; stop(); moved = 0; startX = e.clientX; startPos = x; clearTimeout(resumeT); loop.__pid = e.pointerId;
     });
     loop.addEventListener('pointermove', e => {
       if (!dragging) return;
@@ -111,7 +129,7 @@
       if (!dragging) return;
       dragging = false; loop.classList.remove('is-drag');
       if (moved > 6) { suppressClick = true; setTimeout(() => suppressClick = false, 60); }
-      if (!canHover) { paused = true; resumeT = setTimeout(() => paused = false, 1800); }
+      if (!canHover) { paused = true; resumeT = setTimeout(() => { paused = false; start(); }, 1800); } else start();
     };
     loop.addEventListener('pointerup', end); loop.addEventListener('pointercancel', end); loop.addEventListener('lostpointercapture', end);
     loop.addEventListener('dragstart', e => e.preventDefault());
